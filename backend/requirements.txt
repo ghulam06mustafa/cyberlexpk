@@ -1,0 +1,42 @@
+# Libraries
+
+# Web Framework
+fastapi
+uvicorn
+
+# langchain core
+langchain
+langchain-community
+langchain-text-splitters
+
+# environment variables
+python-dotenv
+
+# llm
+langchain-ollama
+
+# agent
+langgraph
+
+# database
+psycopg2-binary
+
+# Embeddings
+sentence-transformers
+langchain-huggingface
+
+# vectorstore
+faiss-cpu
+
+
+# pdf reading
+pypdf
+
+# validation
+pydantic
+
+# evaluation
+langsmith
+ragas
+
+python-multipart
