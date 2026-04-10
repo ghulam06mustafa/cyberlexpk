@@ -12,7 +12,8 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 import os
 
-from langchain_ollama import ChatOllama
+from langchain_groq import ChatGroq
+# from langchain_ollama import ChatOllama
 
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -36,9 +37,10 @@ from langchain_core.tools import tool
 load_dotenv()
 app=FastAPI()
 
-llm=ChatOllama(model="mistral")
+# llm=ChatOllama(model="mistral")
+llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
 app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_credentials=True,allow_headers=["*"],allow_methods=["*"])
-# app.mount("/frontend",StaticFiles(directory="../frontend"),name="frontend")
+app.mount("/frontend",StaticFiles(directory="../frontend"),name="frontend")
 
 init_db()
 

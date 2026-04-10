@@ -40,3 +40,5 @@ langsmith
 ragas
 
 python-multipart
+
+langchain-groq
