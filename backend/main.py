@@ -12,8 +12,8 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 import os
 
-from langchain_groq import ChatGroq
-# from langchain_ollama import ChatOllama
+# from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
 
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -22,13 +22,16 @@ from langchain_community.vectorstores import FAISS
 
 from langgraph.prebuilt import create_react_agent
 
-from database import get_connection, init_db,save_message,create_session ,save_document,get_chat_history
+from database import get_connection, init_db,save_message,create_session ,save_document,get_chat_history,create_user,get_user_by_email
 
 from uuid import uuid4
 import shutil
 
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from langchain_core.tools import tool
+
+from security import hash_password
+
 
 
 # step 2
@@ -37,8 +40,8 @@ from langchain_core.tools import tool
 load_dotenv()
 app=FastAPI()
 
-# llm=ChatOllama(model="mistral")
-llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
+llm=ChatOllama(model="mistral")
+# llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
 app.add_middleware(CORSMiddleware,allow_origins=["*"],allow_credentials=True,allow_headers=["*"],allow_methods=["*"])
 app.mount("/frontend",StaticFiles(directory="../frontend"),name="frontend")
 
@@ -97,7 +100,10 @@ class ChatRequest(BaseModel):
     message: str
     session_id: str=None
 
-
+class SignupRequest(BaseModel):
+    username: str
+    email: str
+    password: str
 
 # Step 7
 # Routes
@@ -141,28 +147,96 @@ async def upload_pdf(file: UploadFile = File(...)):
 # Chat Route
 @app.post("/chat")
 def chat(req: ChatRequest):
-    session_id = req.session_id or str(uuid4())
-    create_session(session_id)
+    try:
+        session_id = req.session_id or str(uuid4())
+        create_session(session_id)
 
-    save_message(session_id, "user", req.message)
+        save_message(session_id, "user", req.message)
 
-    history = get_chat_history(session_id)
-    messages = []
-    for role, content in history:
-        if role == "user":
-            messages.append(HumanMessage(content=content))
-        else:
-            messages.append(AIMessage(content=content))
+        history = get_chat_history(session_id)
+        messages = []
+        for role, content in history:
+            if role == "user":
+                messages.append(HumanMessage(content=content))
+            else:
+                messages.append(AIMessage(content=content))
 
-    response = agent.invoke({"messages": messages})
-    reply = response["messages"][-1].content
+        response = agent.invoke({"messages": messages})
+        reply = response["messages"][-1].content.split("]")[-1].strip()
 
-    save_message(session_id, "assistant", reply)
+        if "[TOOL_CALLS]" in reply:
+            reply = reply.replace("[TOOL_CALLS]", "").strip()
 
-    return {"reply": reply, "session_id": session_id}
+        save_message(session_id, "assistant", reply)
+
+        return {"reply": reply, "session_id": session_id}
+    except Exception as e:
+        return {"reply": "Sorry something went wrong. Please try again.", "session_id": req.session_id}
+
 
 # Step 10
 # Run
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+
+# step 11
+# signupUser
+
+
+@app.post("/signup")
+def signup(req: SignupRequest):
+    try:
+        # 1. check if user already exists
+        user = get_user_by_email(req.email)
+        if user:
+            return {"message": "Email already registered"}
+
+        # 2. hash password
+        hashed_password = hash_password(req.password[:72])
+
+        # 3. create user
+        create_user(req.username, req.email, hashed_password)
+
+        # 4. return success
+        return {"message": "User created successfully"}
+
+    except Exception as e:
+        return {"message": f"Error: {str(e)}"}
+
+from security import verify_password
+from database import get_user_by_email
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/login")
+def login(req: LoginRequest):
+    try:
+        # 1. get user by email
+        user = get_user_by_email(req.email)
+
+        # 2. if user not found
+        if not user:
+            return {"message": "User not found"}
+
+        # 3. verify password
+        if not verify_password(req.password, user[3]):
+            return {"message": "Invalid password"}
+
+        # 4. login success
+        return {
+            "message": "Login successful",
+            "user": {
+                "id": user[0],
+                "username": user[1],
+                "email": user[2]
+            }
+        }
+
+    except Exception as e:
+        return {"message": f"Error: {str(e)}"}

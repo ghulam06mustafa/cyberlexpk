@@ -30,6 +30,12 @@ def init_db():
                 id SERIAL PRIMARY KEY,
                 filename TEXT,
                 uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS users(
+                id SERIAL PRIMARY KEY,
+                username TEXT UNIQUE,
+                email TEXT UNIQUE,
+                password TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
 
     conn.commit()
     cur.close()
@@ -74,3 +80,28 @@ def save_document(filename):
     cur.close()
     conn.close()
 
+def create_user(username,email,hashedPassword):
+    conn=get_connection()
+    cur=conn.cursor()
+
+    cur.execute("INSERT INTO users (username,email,password) VALUES (%s,%s,%s)",(username,email,hashedPassword))
+
+    conn.commit()
+    cur.close()
+    conn.close()
+
+def get_user_by_email(email):
+    # connect DB
+    conn=get_connection()
+    cur=conn.cursor()
+
+    # execute SELECT query
+    cur.execute("""SELECT * FROM users WHERE email=%s""",(email,))
+    # fetch one
+    result=cur.fetchone()
+
+    # close connection
+    cur.close()
+    conn.close()
+    # return result
+    return result
